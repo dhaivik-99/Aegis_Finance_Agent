@@ -70,9 +70,15 @@ def _fetch_risk_metrics(ticker: str) -> dict:
     except Exception:
         pass
 
+    # Finnhub-sourced fallbacks when history isn't available
+    if "beta_vs_spy" not in metrics and info.get("beta"):
+        metrics["beta_vs_spy"] = info.get("beta")
+
     metrics["debt_to_equity"] = info.get("debtToEquity")
-    metrics["current_ratio"] = info.get("currentRatio")
-    metrics["short_percent_of_float"] = info.get("shortPercentOfFloat")
+    metrics["current_price"] = info.get("currentPrice")
+    metrics["fifty_two_week_high"] = info.get("fiftyTwoWeekHigh")
+    metrics["fifty_two_week_low"] = info.get("fiftyTwoWeekLow")
+    metrics["return_on_equity"] = info.get("returnOnEquity")
 
     return metrics
 

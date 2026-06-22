@@ -38,10 +38,10 @@ Respond with ONLY a JSON object, no other text, no markdown fences. Schema:
 def _fetch_macro_context(ticker: str) -> dict:
     """Pull macro proxies in parallel via the shared cache."""
     proxies = {
-        "SPY": "S&P 500 ETF",
-        "^VIX": "Volatility Index",
-        "TLT": "20yr Treasury Bond ETF",
-        "^TNX": "10-Year Treasury Yield",
+        "SPY": "S&P 500 ETF (U.S. equity market)",
+        "TLT": "20yr Treasury Bond ETF (long-duration rates)",
+        "GLD": "Gold ETF (risk-off / inflation hedge)",
+        "UUP": "U.S. Dollar ETF (dollar strength)",
     }
     all_symbols = list(proxies.keys()) + ([ticker] if ticker not in proxies else [])
 
@@ -52,23 +52,29 @@ def _fetch_macro_context(ticker: str) -> dict:
     missing: list[str] = []
     for symbol, label in proxies.items():
         data = results.get(symbol)
-        hist = data["history"] if data else None
-        if hist is None or hist.empty:
+        if not data:
+            missing.append(label)
+            continue
+        info = data["info"]
+        price = info.get("currentPrice")
+        hi = info.get("fiftyTwoWeekHigh")
+        lo = info.get("fiftyTwoWeekLow")
+        if not price:
             missing.append(label)
             continue
         try:
-            price = float(hist["Close"].iloc[-1])
-            avg_6mo = float(hist["Close"].tail(126).mean())
-            pct_change_1mo = (
-                float((hist["Close"].iloc[-1] - hist["Close"].iloc[-21]) / hist["Close"].iloc[-21] * 100)
-                if len(hist) >= 21 else None
-            )
+            pct_from_high = round((price - hi) / hi * 100, 1) if hi else None
+            pct_from_low = round((price - lo) / lo * 100, 1) if lo else None
+            midpoint = (hi + lo) / 2 if (hi and lo) else None
+            trend = "above 52wk midpoint" if (midpoint and price > midpoint) else "below 52wk midpoint"
             macro[symbol] = {
                 "label": label,
-                "current": round(price, 2),
-                "6mo_avg": round(avg_6mo, 2),
-                "vs_avg": "above" if price > avg_6mo else "below",
-                "1mo_change_pct": round(pct_change_1mo, 2) if pct_change_1mo is not None else None,
+                "current_price": round(price, 2),
+                "52wk_high": hi,
+                "52wk_low": lo,
+                "pct_from_52wk_high": pct_from_high,
+                "pct_from_52wk_low": pct_from_low,
+                "trend_proxy": trend,
             }
         except Exception:
             missing.append(label)
@@ -81,6 +87,9 @@ def _fetch_macro_context(ticker: str) -> dict:
             "sector": info.get("sector"),
             "industry": info.get("industry"),
             "beta": info.get("beta"),
+            "current_price": info.get("currentPrice"),
+            "52wk_high": info.get("fiftyTwoWeekHigh"),
+            "52wk_low": info.get("fiftyTwoWeekLow"),
         }
 
     if missing:

@@ -11,7 +11,6 @@ import json
 import sqlite3
 from datetime import datetime
 
-import yfinance as yf
 from fastapi import FastAPI, HTTPException
 from agents import equity_agent
 from agents.debate_engine import run_committee
